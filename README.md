@@ -1,6 +1,16 @@
 # wpm.nvim
 
-Live typing speed for Neovim 0.10+ in native Lua. Install `vimlinuz/wpm.nvim` with your plugin manager and load it before configuring [Lualine](https://github.com/nvim-lualine/lualine.nvim). For lazy.nvim, add `"vimlinuz/wpm.nvim"` to Lualine's `dependencies`.
+Live typing speed for Neovim 0.10+ in native Lua.
+
+## Demo
+
+[![Neovim with live WPM, session average and best speed in Lualine](docs/demos/lualine.png)](docs/demos/lualine.mp4)
+
+[Watch the silent demo (11 seconds, MP4)](docs/demos/lualine.mp4). The speed changes color as typing accelerates. After a 2.4-second pause, the meter hides. Typing again brings back the session average and best speed.
+
+## Installation
+
+Install `vimlinuz/wpm.nvim` with your plugin manager and load it before configuring [Lualine](https://github.com/nvim-lualine/lualine.nvim). For lazy.nvim, add `"vimlinuz/wpm.nvim"` to Lualine's `dependencies`.
 
 ```lua
 require("lualine").setup({
