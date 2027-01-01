@@ -65,6 +65,21 @@ check(850, function()
 	assert(wpm.stats().best == 120)
 	wpm.setup({ hide_idle = false, colors = false })
 	assert(wpm.statusline() == "0 WPM")
+	assert(not pcall(wpm.setup, { format = { "{unknown}" } }))
+	assert(wpm.get() == "0 WPM")
+	wpm.setup({ hide_idle = false, unit = "cpm", average = true, separator = "%", format = { "{unit}", "μ{average}" } })
+	assert(wpm.provider() == "CPM%μ0" and wpm.statusline() == "CPM%%μ0")
+	wpm.setup({
+		hide_idle = false,
+		icon = "⚡",
+		separator = " · ",
+		format = { "{sparkline}", "↑{best}", "{average}", "{speed}%#Error#" },
+		best = true,
+		colors = true,
+	})
+	expect("⚡ ↑0 · 0%#Error#", 0xe06c75)
+	wpm.setup({ hide_idle = false, icon = "⚡", format = { "{average}" } })
+	expect("")
 	wpm.teardown()
 	assert(wpm.statusline() == "")
 	print(kind, "passed")

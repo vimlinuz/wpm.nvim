@@ -28,17 +28,50 @@ The component starts automatically. Type in Insert mode to see it. For custom se
 
 Pass one optional table to `require("wpm").setup()`. All buffers share one session. Each setup replaces the previous settings and resets the meter. Omitted switches are off unless shown otherwise.
 
-| Option      | Type             | Default | Behavior                                                                                                                |
-| ----------- | ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `window_ms` | integer          | `10000` | Rolling window in milliseconds. Also determines the idle timeout.                                                       |
-| `update_ms` | integer          | `250`   | Milliseconds between active refresh requests and graph samples.                                                         |
-| `hide_idle` | boolean          | `true`  | Hide the whole component when the window is empty. Set to `false` to keep zero speed and enabled stats visible.         |
-| `unit`      | string           | `"wpm"` | Use `"wpm"` (words/minute) or `"cpm"` (characters/minute) for all displayed speeds.                                     |
-| `average`   | boolean          | `false` | Append the session average as `avg`.                                                                                    |
-| `best`      | boolean          | `false` | Append the session peak as `best`.                                                                                      |
-| `sparkline` | boolean          | `false` | Prefix up to eight samples, oldest first. Bars rise every 15 WPM and top out at 105 WPM. Idle refresh clears the graph. |
-| `colors`    | boolean or table | `false` | Keep theme colors, use `true` for the built-in palette, or supply a [custom palette](#live-speed-with-session-stats).   |
-| `daily`     | boolean          | `false` | Append [daily aggregates](#daily-statistics-and-privacy) locally. Independent of the display options.                   |
+| Option      | Type             | Default                           | Behavior                                                                                                                |
+| ----------- | ---------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `window_ms` | integer          | `10000`                           | Rolling window in milliseconds. Also determines the idle timeout.                                                       |
+| `update_ms` | integer          | `250`                             | Milliseconds between active refresh requests and graph samples.                                                         |
+| `hide_idle` | boolean          | `true`                            | Hide the whole component when the window is empty. Set to `false` to keep zero speed and enabled stats visible.         |
+| `unit`      | string           | `"wpm"`                           | Use `"wpm"` (words/minute) or `"cpm"` (characters/minute) for all displayed speeds.                                     |
+| `average`   | boolean          | `false`                           | Append the session average as `avg`.                                                                                    |
+| `best`      | boolean          | `false`                           | Append the session peak as `best`.                                                                                      |
+| `sparkline` | boolean          | `false`                           | Prefix up to eight samples, oldest first. Bars rise every 15 WPM and top out at 105 WPM. Idle refresh clears the graph. |
+| `colors`    | boolean or table | `false`                           | Keep theme colors, use `true` for the built-in palette, or supply a [custom palette](#live-speed-with-session-stats).   |
+| `daily`     | boolean          | `false`                           | Append [daily aggregates](#daily-statistics-and-privacy) locally. Independent of the display options.                   |
+| `icon`      | string           | `nil`                             | Prefix nonempty output with this icon and one space. An empty string disables it.                                       |
+| `separator` | string           | `" "`                             | Join visible groups. Use `""` for no gap.                                                                               |
+| `format`    | list of strings  | [Default layout](#display-layout) | Ordered groups of literal text and fields.                                                                              |
+
+## Display layout
+
+All integrations share the same layout. The default is `{ "{sparkline}", "{speed} {unit}", "avg {average}", "best {best}" }`. A group disappears if any of its fields is unavailable. Keep optional fields in separate groups so a missing graph or stat also removes its label and leaves no extra separator.
+
+For output like `⚡ 72 peak · 60 WPM · μ45`, use this setup before configuring your statusline.
+
+```lua
+require("wpm").setup({
+  icon = "⚡",
+  separator = " · ",
+  average = true,
+  best = true,
+  format = { "{best} peak", "{speed} {unit}", "μ{average}" },
+})
+```
+
+For a compact graph and number without a unit or labels, use this instead.
+
+```lua
+require("wpm").setup({
+  sparkline = true,
+  separator = "",
+  format = { "{sparkline}", "{speed}" },
+})
+```
+
+`{speed}` is the rounded live value and `{unit}` is WPM or CPM. Omit either independently. `{average}` and `{best}` require their respective switches and use the same unit. `{sparkline}` requires sampling to be enabled and at least one sample. An empty list hides all text. Layout changes leave measurement and color thresholds unchanged.
+
+Use literal Unicode and single percent signs in text, icons and separators. Plain Lua returns them unchanged. The statusline adapters escape percent signs, so `%f` displays literally. Braced field names are reserved. Avoid setting a second icon on the Lualine component unless you want both.
 
 ## Live speed with session stats
 

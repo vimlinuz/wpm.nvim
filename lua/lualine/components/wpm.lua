@@ -10,7 +10,7 @@ function component:init(options)
 end
 
 function component:update_status()
-	return wpm.get()
+	return (wpm.get():gsub("%%", "%%%%"))
 end
 
 return component

@@ -110,9 +110,11 @@ function M.setup(opts)
 	end
 	assert(options.unit == "wpm" or options.unit == "cpm", "expected wpm or cpm")
 	local levels = palette(options.colors)
+	local display = require("wpm.display")(options)
 	M.teardown()
 	local s = {
 		options = options,
+		display = display,
 		levels = levels,
 		history = {},
 		measure = require("wpm.meter")(options.window_ms),
@@ -152,27 +154,12 @@ function M.stats()
 	return { wpm = 0, cpm = 0, best = 0, average = 0, characters = 0, idle = true }
 end
 
-local function format(s)
-	if not current then
-		return ""
-	end
-	local o = current.options
-	if o.hide_idle and s.idle then
-		return ""
-	end
-	local parts = {}
-	if o.sparkline and #current.history > 0 then
-		table.insert(parts, table.concat(current.history))
-	end
-	table.insert(parts, string.format("%.0f %s", s[o.unit], o.unit:upper()))
-	local factor = o.unit == "cpm" and 5 or 1
-	if o.average then
-		table.insert(parts, string.format("avg %.0f", s.average * factor))
-	end
-	if o.best then
-		table.insert(parts, string.format("best %.0f", s.best * factor))
-	end
-	return table.concat(parts, " ")
+local function format(stats)
+	return current and current.display(stats, current.history) or ""
+end
+
+local function escape(text)
+	return (text:gsub("%%", "%%%%"))
 end
 
 function M.get()
@@ -200,13 +187,18 @@ end
 
 function M.heirline()
 	M.ensure()
-	return { provider = M.provider, hl = M.color }
+	return {
+		provider = function()
+			return escape(M.get())
+		end,
+		hl = M.color,
+	}
 end
 
 -- Native statusline syntax, also accepted by MiniStatusline.combine_groups.
 function M.statusline()
 	local stats = M.stats()
-	local text = format(stats)
+	local text = escape(format(stats))
 	local level = level_for(stats.wpm)
 	if text == "" or not level then
 		return text
