@@ -13,7 +13,17 @@ local w = require("wpm")
 w.setup()
 w.setup({ unit = "cpm", hide_idle = false, best = true, average = true })
 assert(w.get() == "0 CPM avg 0 best 0")
-assert(not pcall(w.setup, { update_ms = 0 }))
+for _, value in ipairs({ 0, -1, 0.5, "250", math.huge, 2 ^ 31 }) do
+	assert(not pcall(w.setup, { update_ms = value }))
+end
+for _, colors in ipairs({ {}, { [1] = "#ffffff" }, { [0] = "bad" }, { [0] = "#ffffff", [-1] = "#ffffff" } }) do
+	assert(not pcall(w.setup, { colors = colors }))
+end
+assert(w.get() == "0 CPM avg 0 best 0" and w.color() == nil)
+w.setup({ colors = true })
+assert(w.color().fg == "#e06c75")
+w.setup({ colors = false })
+assert(w.color() == nil)
 assert(#vim.api.nvim_get_autocmds({ group = "WpmTyping", event = "InsertCharPre" }) == 1)
 w.teardown()
 w.teardown()

@@ -78,17 +78,42 @@ function M.teardown()
 	end
 end
 
+local function palette(colors)
+	if colors == nil or colors == false then
+		return
+	end
+	if colors == true then
+		colors = { [0] = "#e06c75", [40] = "#e5c07b", [80] = "#98c379" }
+	end
+	assert(type(colors) == "table" and colors[0], "colors must be boolean or a palette starting at 0 WPM")
+	local levels = {}
+	for speed, fg in pairs(colors) do
+		assert(type(speed) == "number" and speed >= 0 and speed < math.huge, "expected a nonnegative WPM threshold")
+		assert(type(fg) == "string" and fg:match("^#%x%x%x%x%x%x$"), "expected a #RRGGBB foreground")
+		table.insert(levels, { speed = speed, fg = fg })
+	end
+	table.sort(levels, function(a, b)
+		return a.speed > b.speed
+	end)
+	return levels
+end
+
 function M.setup(opts)
 	local options =
 		vim.tbl_extend("force", { window_ms = 10000, update_ms = 250, hide_idle = true, unit = "wpm" }, opts or {})
 	for _, key in ipairs({ "window_ms", "update_ms" }) do
 		local n = options[key]
-		assert(type(n) == "number" and n > 0 and n % 1 == 0, key .. " must be a positive integer")
+		assert(
+			type(n) == "number" and n > 0 and n <= 2147483647 and n % 1 == 0,
+			key .. " must be a positive integer up to 2147483647"
+		)
 	end
 	assert(options.unit == "wpm" or options.unit == "cpm", "expected wpm or cpm")
+	local levels = palette(options.colors)
 	M.teardown()
 	local s = {
 		options = options,
+		levels = levels,
 		history = {},
 		measure = require("wpm.meter")(options.window_ms),
 		group = vim.api.nvim_create_augroup("WpmTyping", {}),
@@ -142,9 +167,13 @@ function M.get()
 end
 
 function M.color()
-	if current and current.options.colors then
+	if current and current.levels then
 		local wpm = M.stats().wpm
-		return { fg = wpm >= 80 and "#98c379" or wpm >= 40 and "#e5c07b" or "#e06c75" }
+		for _, level in ipairs(current.levels) do
+			if wpm >= level.speed then
+				return { fg = level.fg }
+			end
+		end
 	end
 end
 return M
