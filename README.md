@@ -2,15 +2,19 @@
 
 Live typing speed for Neovim 0.10+ in native Lua.
 
+[Quick start](#quick-start) · [Configuration](#configuration) · [Other statuslines](#other-statuslines) · [Lua API](#lua-api) · [Troubleshooting](#troubleshooting)
+
 ## Demo
 
 [![Neovim with live WPM, session average and best speed in Lualine](docs/demos/lualine.png)](docs/demos/lualine.mp4)
 
 [Watch the silent demo (11 seconds, MP4)](docs/demos/lualine.mp4). The speed changes color as typing accelerates. After a 2.4-second pause, the meter hides. Typing again brings back the session average and best speed.
 
-## Installation
+## Quick start
 
-Install `vimlinuz/wpm.nvim` with your plugin manager and load it before configuring [Lualine](https://github.com/nvim-lualine/lualine.nvim). For lazy.nvim, add `"vimlinuz/wpm.nvim"` to Lualine's `dependencies`.
+Install `vimlinuz/wpm.nvim` with your plugin manager and load it before your statusline. No other plugin is required for the [built-in statusline](#built-in-neovim-statusline).
+
+For [Lualine](https://github.com/nvim-lualine/lualine.nvim), add `"vimlinuz/wpm.nvim"` to the Lualine spec’s `dependencies` in lazy.nvim. Add `"wpm"` to your existing `lualine_x` or start with this minimal setup.
 
 ```lua
 require("lualine").setup({
@@ -20,23 +24,21 @@ require("lualine").setup({
 
 The component starts automatically. Type in Insert mode to see it. For custom settings or standalone use, call setup once before configuring your statusline.
 
-```lua
-require("wpm").setup({
-  window_ms = 10000,
-  update_ms = 250,
-  hide_idle = true,
-  unit = "wpm", -- or "cpm"
-  sparkline = false,
-  colors = false,
-  average = false,
-  best = false,
-  daily = false,
-})
--- Standalone statusline example
-vim.o.statusline = [[%f%=%{v:lua.require('wpm').get()}]]
-```
+## Configuration
 
-`get()` returns formatted text. `stats()` returns numeric `wpm`, `cpm`, `characters`, `average` and `best` plus boolean `idle`. Average and best are always WPM in this API. Setup resets the session. `teardown()` stops tracking and flushes pending stats.
+Pass one optional table to `require("wpm").setup()`. All buffers share one session. Each setup replaces the previous settings and resets the meter. Omitted switches are off unless shown otherwise.
+
+| Option      | Type             | Default | Behavior                                                                                                                |
+| ----------- | ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `window_ms` | integer          | `10000` | Rolling window in milliseconds. Also determines the idle timeout.                                                       |
+| `update_ms` | integer          | `250`   | Milliseconds between active refresh requests and graph samples.                                                         |
+| `hide_idle` | boolean          | `true`  | Hide the whole component when the window is empty. Set to `false` to keep zero speed and enabled stats visible.         |
+| `unit`      | string           | `"wpm"` | Use `"wpm"` (words/minute) or `"cpm"` (characters/minute) for all displayed speeds.                                     |
+| `average`   | boolean          | `false` | Append the session average as `avg`.                                                                                    |
+| `best`      | boolean          | `false` | Append the session peak as `best`.                                                                                      |
+| `sparkline` | boolean          | `false` | Prefix up to eight samples, oldest first. Bars rise every 15 WPM and top out at 105 WPM. Idle refresh clears the graph. |
+| `colors`    | boolean or table | `false` | Keep theme colors, use `true` for the built-in palette, or supply a [custom palette](#live-speed-with-session-stats).   |
+| `daily`     | boolean          | `false` | Append [daily aggregates](#daily-statistics-and-privacy) locally. Independent of the display options.                   |
 
 ## Live speed with session stats
 
@@ -52,9 +54,9 @@ require("wpm").setup({
 require("lualine").setup({ sections = { lualine_x = { "wpm" } } })
 ```
 
-The highest threshold at or below live WPM sets the foreground, even in CPM mode. Include a zero threshold and use nonnegative WPM keys with `#RRGGBB` values. Set `colors = true` for the built-in thresholds of 0, 40 and 80, or `false` (default) for theme colors. A Lualine component override such as `{ "wpm", color = { fg = "#abcdef" } }` takes precedence.
+The highest threshold at or below live WPM sets the foreground, even in CPM mode. Include a zero threshold and use finite nonnegative numeric WPM keys with `#RRGGBB` values. Set `colors = true` for the built-in thresholds of 0 (`#e06c75`), 40 (`#e5c07b`) and 80 (`#98c379`), or `false` (default) for theme colors. A Lualine component override such as `{ "wpm", color = { fg = "#abcdef" } }` takes precedence.
 
-`update_ms` controls refresh requests after the first immediate update. It is independent of `window_ms` and leaves Neovim’s `updatetime` unchanged. Both durations accept whole milliseconds from 1 through 2147483647. Lualine may batch redraws. The first refresh after the window empties stops the timer and hides the entire component unless `hide_idle = false`. New typing restarts it.
+`update_ms` controls refresh requests after the first update scheduled immediately after input. It is independent of `window_ms` and leaves Neovim’s `updatetime` unchanged. Both durations accept whole milliseconds from 1 through 2147483647. Lualine may batch redraws. The first refresh after the window empties stops the timer and hides the entire component unless `hide_idle = false`. New typing restarts it.
 
 Read `require("wpm").stats().average` and `.best` for session WPM. Idle time lowers the average even while hidden. The peak persists until teardown or setup. In CPM mode the displayed average and peak are multiplied by five.
 
@@ -111,10 +113,39 @@ Pass these functions to the renderer. `text()` returns plain text like `get()`, 
 
 ## How it counts
 
-- The last full window of monotonic time is the denominator, including at startup. Five Unicode code points count as one word. Spaces count. Combining marks can count separately. Backspace never subtracts. The session spans buffers and includes pauses from the first character, with a minimum duration of one window. Best is the highest rolling WPM.
-- The optional graph shows eight recent samples.
-- `InsertCharPre` skips control characters, paste mode, executing registers and visible completion menus. Bracketed paste and direct buffer edits normally bypass this event. Typed completion prefixes can be missed. Mappings, replayed input, unbracketed pastes and plugins simulating keys can still look like manual typing.
-- No text, keys or filenames are retained. With `daily = true`, idle and shutdown append local date, character count and peak WPM to `stdpath("state")/wpm.jsonl`. Sum counts and take the maximum peak per date across records. Delete the file to clear history.
+The meter uses monotonic time. It counts characters younger than `window_ms` and divides by the full window even during startup. For example, 50 characters in a 10-second window give 300 CPM or 60 WPM. One word is five Unicode code points. Spaces count, combining marks can count separately and backspace never subtracts. Displayed speeds round to whole numbers.
+
+Session average is total characters divided by five and by elapsed minutes since the first counted character, with a minimum duration of one window. The peak is the highest rolling WPM, including speeds reached between redraws. Hiding never resets either statistic. With idle hiding disabled, the average continues to decline but the stopped timer leaves its display unchanged until another redraw.
+
+Only ordinary Insert mode counts. `InsertCharPre` skips empty input, control characters, paste mode, executing registers and visible completion menus. Replace mode is excluded. Bracketed paste and direct buffer edits normally bypass this event. Typed completion prefixes can be missed. Mappings, replayed input, unbracketed pastes and plugins simulating keys can still look like manual typing.
+
+## Daily statistics and privacy
+
+The plugin keeps rolling timestamps and counters in memory. It never records text, keys or filenames. With `daily = true`, the plugin appends JSON lines to `vim.fn.stdpath("state") .. "/wpm.jsonl"` on idle refresh, teardown, reconfiguration and normal exit when counts are pending. An unexpected exit can lose unflushed counts.
+
+Each line has a local `date` string (`YYYY-MM-DD`), an integer `characters` count and numeric `best_wpm`. Multiple bursts or editors can produce several lines per date. Sum the counts and take the maximum peak per date. The rolling window can span midnight. Daily records never seed session stats. Disable daily logging and delete the file to clear history.
+
+## Lua API
+
+Use `local wpm = require("wpm")`. There are no plugin-specific Ex commands or key mappings.
+
+| Function                      | Result or action                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wpm.setup(opts)`             | Start a fresh session with the [settings above](#configuration).                                                                                                                                                             |
+| `wpm.ensure()`                | Start with defaults only if inactive. Lualine and `heirline()` call this automatically.                                                                                                                                      |
+| `wpm.stats()`                 | Return a snapshot with numeric live `wpm` and `cpm`, session `average` and `best` in WPM, total session `characters` and boolean `idle` (empty window). Before setup or after teardown, numbers are zero and `idle` is true. |
+| `wpm.get()`, `wpm.provider()` | Return the same formatted plain string, empty when hidden or inactive.                                                                                                                                                       |
+| `wpm.color()`                 | Return `{ fg = "#RRGGBB" }` for the current speed, including zero when hidden, or nil without a palette.                                                                                                                     |
+| `wpm.statusline()`            | Return formatted text with native highlight codes when enabled and visible.                                                                                                                                                  |
+| `wpm.heirline()`              | Return a component table with `provider` and `hl` callbacks.                                                                                                                                                                 |
+| `wpm.teardown()`              | Stop the timer, remove autocmds, flush pending daily counts and discard the session. Safe to repeat.                                                                                                                         |
+
+## Troubleshooting
+
+- **Nothing appears.** Run `:set laststatus=2`, type manually in Insert mode and inspect `:lua print(vim.inspect(require("wpm").stats()))`. If the count is zero, check load order, mode and `:set paste?`. Try `hide_idle = false` to check layout before typing.
+- **Colors are missing.** Enable `:set termguicolors` in a compatible terminal, remove any Lualine `color` override and use the nested expression in the native example. A plain `get()` string carries no highlighting.
+- **Slow updates or delayed hiding.** Keep `update_ms` shorter than `window_ms`. Check your statusline’s refresh interval and caching. A shorter window makes speed more responsive and more variable.
+- **Daily stats warning.** Run `:lua print(vim.fn.stdpath("state"))` and check that the directory exists and is writable. Pending records can retry on the next flush within the same session.
 
 ## Development
 
