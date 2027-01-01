@@ -29,7 +29,7 @@ return function(opts)
 			unit = opts.unit:upper(),
 			average = opts.average and string.format("%.0f", stats.average * factor),
 			best = opts.best and string.format("%.0f", stats.best * factor),
-			sparkline = opts.sparkline and #history > 0 and table.concat(history),
+			sparkline = opts.sparkline and not stats.idle and #history > 0 and table.concat(history),
 		}
 		local parts = {}
 		for _, template in ipairs(layout) do

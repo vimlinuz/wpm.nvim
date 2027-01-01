@@ -52,7 +52,12 @@ local function input(s)
 		return
 	end
 	local count = vim.fn.strchars(char)
-	local stats = s.measure(now(), count)
+	local timestamp = now()
+	if s.last_input and timestamp - s.last_input >= s.options.window_ms then
+		s.history = {}
+	end
+	s.last_input = timestamp
+	local stats = s.measure(timestamp, count)
 	if s.daily then
 		s.daily(count, stats.wpm)
 	end
