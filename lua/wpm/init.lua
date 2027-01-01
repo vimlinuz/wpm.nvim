@@ -6,7 +6,7 @@ end
 local bars = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
 
 local function refresh()
-	local lualine = package.loaded.lualine
+	local lualine = package.loaded["lualine.components.wpm"] and package.loaded.lualine
 	if lualine and lualine.refresh then
 		lualine.refresh({ place = { "statusline" } })
 	else
@@ -120,6 +120,16 @@ function M.setup(opts)
 		daily = options.daily and require("wpm.daily")(),
 	}
 	current = s
+	if levels then
+		local function highlights()
+			for i, level in ipairs(levels) do
+				level.group = "WpmSpeed" .. i
+				vim.api.nvim_set_hl(0, level.group, { fg = level.fg })
+			end
+		end
+		highlights()
+		vim.api.nvim_create_autocmd("ColorScheme", { group = s.group, callback = highlights })
+	end
 	vim.api.nvim_create_autocmd("InsertCharPre", {
 		group = s.group,
 		callback = function()
@@ -142,11 +152,10 @@ function M.stats()
 	return { wpm = 0, cpm = 0, best = 0, average = 0, characters = 0, idle = true }
 end
 
-function M.get()
+local function format(s)
 	if not current then
 		return ""
 	end
-	local s = M.stats()
 	local o = current.options
 	if o.hide_idle and s.idle then
 		return ""
@@ -166,14 +175,42 @@ function M.get()
 	return table.concat(parts, " ")
 end
 
-function M.color()
+function M.get()
+	return format(M.stats())
+end
+
+M.provider = M.get
+
+local function level_for(wpm)
 	if current and current.levels then
-		local wpm = M.stats().wpm
 		for _, level in ipairs(current.levels) do
 			if wpm >= level.speed then
-				return { fg = level.fg }
+				return level
 			end
 		end
 	end
+end
+
+function M.color()
+	local level = level_for(M.stats().wpm)
+	if level then
+		return { fg = level.fg }
+	end
+end
+
+function M.heirline()
+	M.ensure()
+	return { provider = M.provider, hl = M.color }
+end
+
+-- Native statusline syntax, also accepted by MiniStatusline.combine_groups.
+function M.statusline()
+	local stats = M.stats()
+	local text = format(stats)
+	local level = level_for(stats.wpm)
+	if text == "" or not level then
+		return text
+	end
+	return "%#" .. level.group .. "#" .. text .. "%*"
 end
 return M

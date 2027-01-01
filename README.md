@@ -48,6 +48,57 @@ The highest threshold at or below live WPM sets the foreground, even in CPM mode
 
 Read `require("wpm").stats().average` and `.best` for session WPM. Idle time lowers the average even while hidden. The peak persists until teardown or setup. In CPM mode the displayed average and peak are multiplied by five.
 
+## Other statuslines
+
+Choose one example. All use the same meter, refresh timer and settings. Only the selected statusline plugin needs to be installed. If you already call `wpm.setup()`, merge the options there to keep the session intact.
+
+### Heirline
+
+```lua
+local wpm = require("wpm")
+wpm.setup({ colors = true, average = true, best = true })
+require("heirline").setup({
+  statusline = { { provider = "%f%=" }, wpm.heirline() },
+})
+```
+
+Insert `wpm.heirline()` as a child in an existing layout. Avoid caching it under a parent with a restricted update event list.
+
+### mini.statusline
+
+```lua
+local wpm = require("wpm")
+wpm.setup({ colors = true, average = true, best = true })
+local mini = require("mini.statusline")
+mini.setup({
+  content = {
+    active = function()
+      return mini.combine_groups({ "%f", "%=", wpm.statusline() })
+    end,
+  },
+})
+```
+
+### Built-in Neovim statusline
+
+```lua
+require("wpm").setup({ colors = true, average = true, best = true })
+vim.o.statusline = [[%f%=%{%v:lua.require('wpm').statusline()%}]]
+```
+
+The nested expression evaluates highlight codes. Both this example and mini.statusline reset highlighting to the default after the colored text. Set a fresh highlight for any following segment. Enable true color in a compatible terminal for exact RGB colors.
+
+### Other Lua providers
+
+```lua
+local wpm = require("wpm")
+wpm.setup({ colors = true, average = true, best = true })
+local text = wpm.provider
+local highlight = wpm.color
+```
+
+Pass these functions to the renderer. `text()` returns plain text like `get()`, including an empty string when hidden. `highlight()` returns a foreground table or nil when colors are disabled. Renderers that cache text must reevaluate it on statusline redraw. Use `wpm.statusline()` only where Neovim statusline syntax is accepted.
+
 ## How it counts
 
 - The last full window of monotonic time is the denominator, including at startup. Five Unicode code points count as one word. Spaces count. Combining marks can count separately. Backspace never subtracts. The session spans buffers and includes pauses from the first character, with a minimum duration of one window. Best is the highest rolling WPM.
@@ -73,4 +124,14 @@ tmp=$(mktemp -d)
 git clone --depth 1 https://github.com/nvim-lualine/lualine.nvim "$tmp/lualine"
 nix develop -c nvim --headless -u NONE -i NONE --cmd "set rtp^=.,$tmp/lualine" -c 'luafile tests/live.lua' -c 'lua vim.defer_fn(function() vim.cmd("cquit") end,3000)'
 nix develop -c nvim -u NONE -i NONE --cmd "set rtp^=.,$tmp/lualine" -c 'lua require("wpm").setup({average=true,best=true,colors=true,update_ms=100})' -c 'lua require("lualine").setup({sections={lualine_x={"wpm"}}})' -c startinsert
+```
+
+Test the other statuslines separately using the same temporary directory.
+
+```sh
+git clone --depth 1 https://github.com/rebelot/heirline.nvim "$tmp/heirline"
+git clone --depth 1 https://github.com/nvim-mini/mini.statusline "$tmp/mini"
+for kind in native heirline mini; do
+  WPM_TEST=$kind nix develop -c nvim --headless -u NONE -i NONE --cmd "set rtp^=.,$tmp/$kind" -c 'luafile tests/statusline.lua' -c 'lua vim.defer_fn(function() vim.cmd("cquit") end,3000)' || break
+done
 ```
