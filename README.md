@@ -1,0 +1,56 @@
+# wpm.nvim
+
+Live typing speed for Neovim 0.10+ in native Lua. Install `vimlinuz/wpm.nvim` with your plugin manager and load it before configuring [Lualine](https://github.com/nvim-lualine/lualine.nvim). For lazy.nvim, add `"vimlinuz/wpm.nvim"` to Lualine's `dependencies`.
+
+```lua
+require("lualine").setup({
+  sections = { lualine_x = { "wpm", "encoding", "filetype" } },
+})
+```
+
+The component starts automatically. Type in Insert mode to see it. For custom settings or standalone use, call setup once before configuring your statusline.
+
+```lua
+require("wpm").setup({
+  window_ms = 10000,
+  update_ms = 250,
+  hide_idle = true,
+  unit = "wpm", -- or "cpm"
+  sparkline = false,
+  colors = false,
+  average = false,
+  best = false,
+  daily = false,
+})
+-- Standalone statusline example
+vim.o.statusline = [[%f%=%{v:lua.require('wpm').get()}]]
+```
+
+`get()` returns formatted text. `stats()` returns numeric `wpm`, `cpm`, `characters`, `average` and `best` plus boolean `idle`. Average and best are always WPM in this API. Setup resets the session. `teardown()` stops tracking and flushes pending stats.
+
+## How it counts
+
+- The last full window of monotonic time is the denominator, including at startup. Five Unicode code points count as one word. Spaces count. Combining marks can count separately. Backspace never subtracts. The session spans buffers and includes pauses from the first character, with a minimum duration of one window. Best is the highest rolling WPM.
+- The optional graph shows eight recent samples. Lualine colors change from red to yellow at 40 WPM and green at 80. An explicit component color takes precedence. Refreshes stop once the window empties.
+- `InsertCharPre` skips control characters, paste mode, executing registers and visible completion menus. Bracketed paste and direct buffer edits normally bypass this event. Typed completion prefixes can be missed. Mappings, replayed input, unbracketed pastes and plugins simulating keys can still look like manual typing.
+- No text, keys or filenames are retained. With `daily = true`, idle and shutdown append local date, character count and peak WPM to `stdpath("state")/wpm.jsonl`. Sum counts and take the maximum peak per date across records. Delete the file to clear history.
+
+## Development
+
+From the repository root, restore the two project skills and run checks with Nix.
+
+```sh
+nix develop -c skills install --frozen-lockfile -a codex
+nix develop -c treefmt
+nix flake check
+nix develop -c nvim --headless -u NONE -i NONE -l tests/meter.lua
+```
+
+Run the live test and open an isolated preview without loading personal settings.
+
+```sh
+tmp=$(mktemp -d)
+git clone --depth 1 https://github.com/nvim-lualine/lualine.nvim "$tmp/lualine"
+nix develop -c nvim --headless -u NONE -i NONE --cmd "set rtp^=.,$tmp/lualine" -c 'luafile tests/live.lua' -c 'lua vim.defer_fn(function() vim.cmd("cquit") end,3000)'
+nix develop -c nvim -u NONE -i NONE --cmd "set rtp^=.,$tmp/lualine" -c 'lua require("lualine").setup({sections={lualine_x={"wpm"}}})' -c startinsert
+```
