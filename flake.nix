@@ -11,6 +11,28 @@
       treefmt-nix,
     }:
     let
+      lint =
+        pkgs:
+        pkgs.writeShellApplication {
+          name = "wpm-lint";
+          runtimeInputs = with pkgs; [
+            lua51Packages.luacheck
+            statix
+            deadnix
+            jq
+            markdownlint-cli
+          ];
+          text = ''
+            luacheck lua tests --std luajit --read-globals vim --globals vim.o vim.env
+            statix check .
+            deadnix --fail .
+            for file in flake.lock skills-lock.json; do
+              jq -e 'type == "object"' "$file" >/dev/null
+            done
+            # Prettier preserves long paragraphs and aligns tables.
+            markdownlint README.md --disable MD013
+          '';
+        };
       each =
         f:
         nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ] (
@@ -31,11 +53,21 @@
               git
               neovim
               skills
+              (lint pkgs)
             ];
           };
         }
       );
       formatter = each (_: fmt: fmt.config.build.wrapper);
-      checks = each (_: fmt: { formatting = fmt.config.build.check self; });
+      checks = each (
+        pkgs: fmt: {
+          formatting = fmt.config.build.check self;
+          lint = pkgs.runCommand "wpm-lint" { } ''
+            cd ${self}
+            ${lint pkgs}/bin/wpm-lint
+            touch "$out"
+          '';
+        }
+      );
     };
 }

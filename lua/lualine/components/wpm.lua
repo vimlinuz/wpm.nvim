@@ -9,7 +9,7 @@ function component:init(options)
 	component.super.init(self, options)
 end
 
-function component:update_status()
+function component.update_status()
 	return (wpm.get():gsub("%%", "%%%%"))
 end
 

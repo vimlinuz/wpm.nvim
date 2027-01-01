@@ -184,8 +184,11 @@ Use `local wpm = require("wpm")`. There are no plugin-specific Ex commands or ke
 
 From the repository root, restore the two project skills and run checks with Nix.
 
+`wpm-lint` runs Luacheck with LuaJIT and Neovim globals, Statix and deadnix on Nix sources, jq on both lock files and markdownlint on the README. Prettier handles Markdown wrapping and table alignment. `nix flake check` runs the same lint checks and verifies formatting.
+
 ```sh
 nix develop -c skills install --frozen-lockfile -a codex
+nix develop -c wpm-lint
 nix develop -c treefmt
 nix flake check
 nix develop -c nvim --headless -u NONE -i NONE -l tests/meter.lua
